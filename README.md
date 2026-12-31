@@ -16,7 +16,7 @@ A mobile-first, offline-ready **MVP prototype** designed for food processing pla
 
 | Shift Dashboard | CCP Status & Sync | QC Log Entry | Calibration Log | Shift Verify Lock |
 | :-: | :-: | :-: | :-: | :-: |
-| ![Shift Dashboard](Dashboard.png) | ![CCP Status](Ccp-list.png) | ![QC Log Entry](log-reading.png) | ![Calibration Log](Calibration.png) | ![Shift Verify](Shift-verify.png) |
+| ![Shift Dashboard](Dashboard.png) | ![CCP Status](cpp-list.png) | ![QC Log Entry](log-reading.png) | ![Calibration Log](Calibration.png) | ![Shift Verify](Shift-verify.png) |
 
 ## Planned Backend Architecture
 
