@@ -1,0 +1,223 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Line Check: QC and calibration log</title>
+<meta name="claude:search" content="A mobile food processing quality control app prototype. Log CCP readings by shift, handle CAPA tickets, record instrument calibrations and verify a shift. High-contrast light theme for factory floors and labs.">
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@600;800;900&family=Noto+Sans+Bengali:wght@600;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light;--bg:#F6F8FA;--card:#fff;--line:#E2E8F0;--edge:#CBD5E1;--text:#0F172A;--mute:#475569;--accent:#1E293B;--blue:#2563EB;--green:#16A34A;--green-bg:#DCFCE7;--amber:#D97706;--amber-bg:#FEF3C7;--red:#DC2626;--red-bg:#FEE2E2;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:600 16px/1.4 Nunito,'Noto Sans Bengali',system-ui,sans-serif}
+main{max-width:460px;margin:auto;padding:14px 14px calc(128px + env(safe-area-inset-bottom,0px))}
+h1{font-size:24px;font-weight:900;margin:8px 0 12px}h2{font-size:17px;margin:20px 0 8px}
+.card{background:var(--card);border:2px solid var(--line);border-bottom-width:6px;border-radius:20px;padding:14px;margin-bottom:10px}
+.row{display:flex;gap:8px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.big{font-size:38px;font-weight:900;line-height:1}.mute{color:var(--mute);font-size:14px}.pass{color:var(--pass)}.fail{color:var(--fail)}
+button,input,select,textarea{font:inherit;color:var(--text)}
+.chip{border:2px solid var(--line);background:var(--card);border-radius:99px;padding:6px 14px;font-weight:800;cursor:pointer}
+.chip[aria-pressed=true]{background:var(--accent);border-color:var(--accent);color:#fff}
+.btn{width:100%;border:0;border-radius:16px;background:var(--accent);color:#fff;font-weight:900;padding:14px;box-shadow:0 5px 0 #020617;margin:6px 0 10px;cursor:pointer}
+.btn:active{transform:translateY(4px);box-shadow:0 1px 0 #020617}
+.btn.alt{background:var(--card);color:var(--text);box-shadow:0 5px 0 var(--edge);border:2px solid var(--line)}
+.btn:disabled{background:var(--line);color:var(--mute);box-shadow:none;cursor:not-allowed}
+input,select,textarea{width:100%;background:#fff;border:2px solid var(--edge);border-radius:14px;padding:12px;margin:6px 0}
+:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+input.value{font-size:40px;font-weight:900;text-align:center}
+img{max-width:100%;border-radius:14px}
+nav{position:fixed;bottom:0;left:0;right:0;background:#fff;border-top:1px solid var(--line);display:flex;justify-content:center;gap:6px;padding:10px 6px calc(10px + env(safe-area-inset-bottom,0px))}
+#toast{position:fixed;left:14px;right:14px;bottom:calc(84px + env(safe-area-inset-bottom,0px));background:var(--text);color:var(--bg);border-radius:14px;padding:12px;text-align:center;font-weight:800}
+#toast:empty{display:none}
+dialog{width:100%;max-width:460px;max-height:85vh;margin:auto auto 0;background:var(--bg);color:var(--text);border:2px solid var(--line);border-radius:24px 24px 0 0;padding:16px 16px calc(16px + env(safe-area-inset-bottom,0px))}dialog::backdrop{background:#0f172a80}
+.pass{color:#166534}.warn{color:#92400E}.fail{color:#991B1B}
+b.pass,b.warn,b.fail{display:inline-block;border-radius:8px;padding:2px 8px}
+b.pass,.card.pass,.chip.pass{background:var(--green-bg);border-color:var(--green)}
+b.warn,.card.warn,.chip.warn{background:var(--amber-bg);border-color:var(--amber)}
+b.fail,.card.fail,.chip.fail,#evidence .card{background:var(--red-bg);border-color:var(--red)}
+.card.pass,.card.warn,.card.fail{color:var(--text)}
+.card.pass .big{color:#166534}.card.warn .big{color:#92400E}.card.fail .big{color:#991B1B}
+</style>
+</head>
+<body>
+<dialog id="audit" aria-label="Audit summary"></dialog>
+<main id="app">Loading your log…</main>
+<div id="toast" role="status"></div>
+<nav id="nav"></nav>
+<script>
+/* ---------- Mock data ---------- */
+const CCPS=[{id:'cook',name:'Cooker core temperature',unit:'°C',min:72,max:95},{id:'chill',name:'Blast chiller temperature',unit:'°C',min:0,max:4},{id:'ph',name:'Sauce acidity',unit:'pH',min:3.8,max:4.6},{id:'san',name:'Sanitizer strength',unit:'ppm',min:150,max:400}];
+const day=(d=new Date())=>[d.getFullYear(),d.getMonth()+1,d.getDate()].map(n=>String(n).padStart(2,'0')).join('-');
+const plus=(s,n)=>{const d=new Date(s+'T12:00');d.setDate(d.getDate()+n);return day(d)};
+const ago=n=>plus(day(),-n);
+const seed=()=>({logs:[{id:'s1',date:day(),shift:'A',ccp:'cook',value:78.4,pass:true,ts:Date.now()-72e5},{id:'s2',date:day(),shift:'A',ccp:'chill',value:2.6,pass:true,ts:Date.now()-36e5}],capas:[],cals:[],locks:{},queue:[],
+ tools:[{id:'TH-01',name:'Probe thermometer',every:30,last:ago(34)},{id:'PH-02',name:'pH meter',every:7,last:ago(3)},{id:'SC-03',name:'Platform scale',every:90,last:ago(20)}]});
+
+/* ---------- Store: IndexedDB with offline queue ---------- */
+let S,db,memoryOnly=false,offline=false;
+const ui={tab:'home',shift:'A',ccp:'cook',value:'',photo:'',tool:'TH-01',date:day(),ok:true,sup:'',fix:{}};
+const Store={
+ open:()=>new Promise((res,rej)=>{const r=indexedDB.open('linecheck',1);r.onupgradeneeded=()=>r.result.createObjectStore('kv');r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)}),
+ async load(){try{db=await this.open();S=await new Promise((res,rej)=>{const r=db.transaction('kv').objectStore('kv').get('state');r.onsuccess=()=>res(r.result||seed());r.onerror=()=>rej(r.error)})}catch(e){db=null;memoryOnly=true;S=seed()}},
+ save(){if(!db)return;const fail=()=>toast('Could not save on this device');try{const t=db.transaction('kv','readwrite');t.objectStore('kv').put(S,'state');t.onabort=fail}catch(e){fail()}},
+ commit(type,label){S.queue.push({type,label,ts:Date.now()});this.save();render();sync()}
+};
+const online=()=>navigator.onLine&&!offline;
+let timer;
+function sync(){clearTimeout(timer);if(online()&&S.queue.length)timer=setTimeout(()=>{if(!online())return;const at=Date.now();S.sync=S.sync.concat(S.queue.map(q=>({...q,at}))).slice(-50);S.queue=[];Store.save();render()},2500)}
+
+/* ---------- Rules ---------- */
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,5);
+const inRange=(c,v)=>v>=c.min&&v<=c.max;
+const shiftLogs=()=>S.logs.filter(l=>l.date===day()&&l.shift===ui.shift);
+const latest=id=>shiftLogs().filter(l=>l.ccp===id).pop();
+const openCapas=()=>S.capas.filter(c=>!c.closed);
+const due=t=>plus(t.last,t.every);
+const dueSoon=()=>S.tools.filter(t=>t.failed||due(t)<=plus(day(),7));
+const locked=()=>S.locks[day()+ui.shift];
+const blockers=()=>[...openCapas().map(c=>'Open CAPA: '+c.title),...CCPS.filter(c=>!latest(c.id)).map(c=>'Missing CCP: '+c.name),...CCPS.filter(c=>latest(c.id)&&!latest(c.id).pass).map(c=>'Latest reading fails: '+c.name)];
+const recheckOk=c=>c.ccp?S.logs.some(l=>l.ccp===c.ccp&&l.pass&&l.ts>c.ts):S.cals.some(k=>k.tool===c.tool&&k.ok&&k.ts>c.ts);
+
+/* One source of truth for every counter */
+function stats(){const last=CCPS.map(c=>latest(c.id)).filter(Boolean),over=S.tools.filter(t=>t.failed||due(t)<day());
+ return{logged:last.length,pass:last.filter(l=>l.pass).length,fail:last.filter(l=>!l.pass).length,missing:CCPS.filter(c=>!latest(c.id)),capas:openCapas(),over,soon:S.tools.filter(t=>!over.includes(t)&&due(t)<=plus(day(),7))}}
+
+/* ---------- Language ---------- */
+let lang='en';try{lang=localStorage.getItem('lc-lang')||'en'}catch(e){}
+const BN={'Shift dashboard':'শিফট ড্যাশবোর্ড','Log a reading':'রিডিং লিখুন','Calibration log':'ক্যালিব্রেশন লগ','Shift verify':'শিফট যাচাই','Critical control points':'গুরুত্বপূর্ণ নিয়ন্ত্রণ বিন্দু','Shift':'শিফট','Log':'লগ','Calibrate':'ক্যালিব্রেট','Verify':'যাচাই','Audit summary':'অডিট সারাংশ','Save reading':'রিডিং সেভ করুন','Save calibration':'ক্যালিব্রেশন সেভ করুন','Lock shift':'শিফট লক করুন','Close CAPA':'CAPA বন্ধ করুন','Log re-check':'পুনঃপরীক্ষা লিখুন','Scan QR with camera':'ক্যামেরায় QR স্ক্যান করুন','Simulate a scan':'স্ক্যান সিমুলেট করুন','Sync log':'সিঙ্ক লগ','Missing CCPs':'বাকি CCP','Open CAPAs':'খোলা CAPA','Failing CCPs':'ব্যর্থ CCP','Copy CSV':'CSV কপি করুন','Download CSV':'CSV ডাউনলোড','Close':'বন্ধ করুন'};
+const T=k=>lang==='bn'&&BN[k]||k;
+
+/* ---------- Offline queue view ---------- */
+const time=t=>new Date(t).toLocaleTimeString();
+const syncPanel=()=>`<h2>${T('Sync log')}</h2>${card(`<div class="row"><b class="${S.queue.length||!online()?'warn':'pass'}">${S.queue.length?S.queue.length+' waiting in IndexedDB':online()?'Synced':'Offline, nothing queued'}</b>${chip(offline?'Go online':'Tap to test offline',offline,'net','',offline?'warn':'')}</div><div class="mute">${online()?'Online':'Offline: entries stay queued'}. Server sync is simulated.</div>
+ ${S.queue.map(q=>`<div class="warn">⏳ ${esc(q.label||q.type)} <span class="mute">queued ${time(q.ts)}</span></div>`).join('')}${S.sync.slice(-8).reverse().map(q=>`<div class="pass">✓ ${esc(q.label||q.type)} <span class="mute">sent ${time(q.at)}</span></div>`).join('')}`)}`;
+
+/* ---------- Audit summary ---------- */
+function rows(){const x=stats(),R=[['Section','Item','Status','Detail'],['Shift',ui.shift,locked()?'Locked':'Open',day()]];
+ CCPS.forEach(c=>{const l=latest(c.id);R.push(['CCP',c.name,l?(l.pass?'PASS':'FAIL'):'MISSING',l?l.value+' '+c.unit:''])});
+ shiftLogs().filter(l=>!l.pass).forEach(l=>R.push(['FAIL reading',CCPS.find(c=>c.id===l.ccp).name,l.photo?'Photo saved':'No photo',l.value+' at '+time(l.ts)]));
+ S.capas.filter(c=>!c.closed||day(new Date(c.closed))===day()).forEach(c=>R.push(['CAPA',c.title,c.closed?'Closed':'Open',c.action||'']));
+ S.tools.forEach(t=>R.push(['Calibration',t.id+' '+t.name,t.failed?'FAILED':x.over.includes(t)?'OVERDUE':x.soon.includes(t)?'DUE SOON':'OK','Due '+due(t)]));
+ return R}
+const csv=()=>rows().map(r=>r.map(v=>{v=String(v);if(/^[=+\-@]/.test(v))v="'"+v;return'"'+v.replace(/"/g,'""')+'"'}).join(',')).join('\r\n');
+let downloads=null;
+const tone=r=>r[0]==='FAIL reading'||/^(FAIL|FAILED|MISSING|OVERDUE)$/.test(r[2])||(r[0]==='CAPA'&&r[2]==='Open')?'fail':r[2]==='DUE SOON'||r[2]==='Open'?'warn':'pass';
+function drawAudit(){audit.innerHTML=`<div class="row"><h2>${T('Audit summary')}</h2>${chip(T('Close'),false,'closeAudit','')}</div>${rows().slice(1).map(r=>card(`<div class="mute">${r[0]}</div><b>${esc(r[1])}</b><div>${esc(r[2])} ${esc(r[3])}</div>`,tone(r))).join('')}${btn(T('Copy CSV'),'copy')}${downloads?btn(T('Download CSV'),'download','','alt'):''}<textarea id="csv" rows="4" readonly aria-label="CSV">${esc(csv())}</textarea>`}
+
+/* ---------- Components ---------- */
+const esc=s=>String(s).replace(/[&<>"]/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[m]));
+const chip=(label,on,act,arg,tone='')=>`<button class="chip ${tone}" aria-pressed="${on}" data-act="${act}" data-arg="${arg}">${label}</button>`;
+const btn=(label,act,arg='',cls='',off=false)=>`<button class="btn ${cls}" data-act="${act}" data-arg="${arg}" ${off?'disabled':''}>${label}</button>`;
+const card=(h,tone='')=>`<div class="card ${tone}">${h}</div>`;
+const shifts=()=>`<div class="row" style="justify-content:flex-start">${['A','B','C'].map(s=>chip('Shift '+s,ui.shift===s,'shift',s)).join('')}</div>`;
+function ring(n,of){const C=2*Math.PI*52;return `<svg viewBox="0 0 120 120" width="130" role="img" aria-label="${n} of ${of} CCPs logged"><circle cx="60" cy="60" r="52" fill="none" stroke="var(--line)" stroke-width="13"/><circle cx="60" cy="60" r="52" fill="none" stroke="var(--green)" stroke-width="13" stroke-linecap="round" stroke-dasharray="${C*n/of} ${C}" transform="rotate(-90 60 60)" opacity="${n?1:0}"/><text x="60" y="70" text-anchor="middle" fill="var(--text)" font-size="30" font-weight="900">${n}/${of}</text></svg>`}
+
+/* ---------- Screens ---------- */
+const Screens={
+ home(){const x=stats(),n=CCPS.length;
+  return `<h1>${T('Shift dashboard')}</h1>${shifts()}<p></p>
+  ${card(`<div class="row">${ring(x.logged,n)}<div><div class="big">${x.missing.length}</div><div class="mute">CCPs left to log</div></div></div>`,x.missing.length?'warn':'pass')}
+  <div class="grid">${card(`<div class="big">${x.pass}</div>CCPs passing<div class="mute">latest reading</div>`,x.pass?'pass':'')}${card(`<div class="big">${x.fail}</div>CCPs failing<div class="mute">latest reading</div>`,x.fail?'fail':'')}${card(`<div class="big">${x.capas.length}</div>${T('Open CAPAs')}<div class="mute">all shifts</div>`,x.capas.length?'fail':'')}${card(`<div class="big">${x.over.length}</div>Calibrations overdue or failed<div class="mute">${x.soon.length} more due in 7 days</div>`,x.over.length?'fail':x.soon.length?'warn':'')}</div>
+  ${btn(T('Log a reading'),'tab','log')}
+  <h2>${T('Critical control points')}</h2>${CCPS.map(c=>{const l=latest(c.id);return card(`<div class="row"><div>${c.name}<div class="mute">${c.min} to ${c.max} ${c.unit}</div></div>${chip(l?l.value+' '+(l.pass?'PASS':'FAIL'):'Log',false,'pick',c.id,l?(l.pass?'pass':'fail'):'warn')}</div>`)}).join('')}${syncPanel()}`},
+ log(){const c=CCPS.find(x=>x.id===ui.ccp);
+  return `<h1>${T('Log a reading')}</h1>${shifts()}${locked()?card('This shift is locked. Choose another shift to log.'):`
+  <p class="row" style="justify-content:flex-start">${CCPS.map(x=>chip(x.name,x.id===c.id,'ccp',x.id)).join('')}</p>
+  ${card(`<label>${c.name} (${c.unit})<input class="value" id="value" type="number" step="0.1" inputmode="decimal" value="${esc(ui.value)}"></label><div id="check" aria-live="polite"></div>`)}
+  <div id="evidence" hidden>${card(`<label>Photo of the failed reading (required)<input type="file" id="photo" accept="image/*" capture="environment"></label>${ui.photo?`<img src="${ui.photo}" alt="Evidence photo">`:''}`)}</div>
+  ${btn(T('Save reading'),'save','','',true)}`}${syncPanel()}`},
+ cal(){const t=S.tools.find(x=>x.id===ui.tool);
+  return `<h1>${T('Calibration log')}</h1>
+  <label class="btn alt" style="display:block;text-align:center">${T('Scan QR with camera')}<input type="file" id="qr" accept="image/*" capture="environment" style="position:absolute;opacity:0;width:1px"></label>
+  ${btn(T('Simulate a scan'),'demoScan','','alt')}
+  ${S.tools.map(x=>chip(x.id+' '+x.name,x.id===t.id,'tool',x.id)).join(' ')}
+  <p></p>${card(`<b>${t.name}</b><div class="${t.failed||due(t)<day()?'fail':due(t)<=plus(day(),7)?'warn':'mute'}">${t.failed?'Failed, do not use':(due(t)<day()?'Overdue since ':'Due ')+due(t)}</div>
+  <label>Calibrated on<input type="date" id="date" max="${day()}" value="${ui.date}"></label>
+  <div class="row">${chip('Passed',ui.ok,'ok',1)}${chip('Failed',!ui.ok,'ok','')}</div>
+  <p>${!ui.date?'Pick a date to see the next due date.':ui.ok?`Next due <b>${plus(ui.date,t.every)}</b> (every ${t.every} days)`:'<span class="warn">Saving marks it out of service and opens a CAPA.</span>'}</p>`)}
+  ${btn(T('Save calibration'),'saveCal','','',!ui.date)}
+  <h2>History</h2>${S.cals.length?S.cals.slice().reverse().map(k=>card(`${k.tool} on ${k.date} <b class="${k.ok?'pass':'fail'}">${k.ok?'PASS':'FAIL'}</b>`)).join(''):'<p class="mute">No calibrations saved yet.</p>'}`},
+ verify(){const x=stats(),B=blockers(),lk=locked(),bad=CCPS.filter(c=>latest(c.id)&&!latest(c.id).pass);
+  const group=(title,list)=>list.length?card(`<b class="fail">${T(title)} (${list.length})</b>${list.join('')}`,'fail'):'';
+  const go=id=>chip(T('Log re-check'),false,'pick',id);
+  return `<h1>${T('Shift verify')}</h1>${shifts()}<p></p>
+  ${lk?card(`<b class="pass">Shift ${ui.shift} locked</b><div>Verified by ${esc(lk)}</div>`,'pass'):`${B.length?'':card('<b class="pass">All checks complete. Ready to lock.</b>')}
+  ${group('Missing CCPs',x.missing.map(c=>`<p class="row">${c.name}${go(c.id)}</p>`))}
+  ${group('Failing CCPs',bad.map(c=>`<p class="row">${c.name}: ${latest(c.id).value} ${c.unit}${go(c.id)}</p>`))}
+  <label>Supervisor name<input id="sup" value="${esc(ui.sup)}"></label>${btn(T('Lock shift'),'lock','','',B.length>0||!ui.sup.trim())}`}
+  <h2>${T('Open CAPAs')} (${x.capas.length})</h2>${x.capas.length?x.capas.map(c=>{const ok=recheckOk(c);return card(`<b>${esc(c.title)}</b><div class="mute">Shift ${c.shift}, ${new Date(c.ts).toLocaleString()}</div>${c.photo?`<img src="${c.photo}" alt="Evidence">`:''}
+  <textarea id="fix-${c.id}" placeholder="Corrective action taken">${esc(ui.fix[c.id]||'')}</textarea>
+  <div id="done-${c.id}" class="${(ui.fix[c.id]||'').trim()?'pass':'warn'}">${(ui.fix[c.id]||'').trim()?'✓':'✗'} Corrective action written</div><div class="${ok?'pass':'warn'}">${ok?'✓':'✗'} Passing re-check recorded</div>${!ok?(c.ccp?go(c.ccp):chip(T('Calibrate'),false,'recal',c.tool)):''}${btn(T('Close CAPA'),'close',c.id,'alt',!ok||!(ui.fix[c.id]||'').trim())}`,'fail')}).join(''):'<p class="mute">No open tickets.</p>'}`}
+};
+function render(){
+ const a=document.activeElement,focus=a&&a.id,caret=a&&a.selectionStart;
+ app.innerHTML=`<div class="row">${chip(T('Audit summary'),false,'audit','')}${chip(lang==='en'?'বাংলা':'English',false,'lang','')}</div>`+(memoryOnly?card('Storage is unavailable, so entries will be lost when you close this page.'):'')+Screens[ui.tab]();
+ nav.innerHTML=[['home','Shift'],['log','Log'],['cal','Calibrate'],['verify','Verify']].map(([k,l])=>chip(T(l),ui.tab===k,'tab',k)).join('');
+ if(ui.tab==='log')check();
+ if(focus&&!audit.open){const f=document.getElementById(focus);if(f){f.focus();if(caret!=null&&f.setSelectionRange&&f.type!=='number')f.setSelectionRange(caret,caret)}}
+ if(audit.open)drawAudit();
+}
+function check(){
+ const el=document.getElementById('check');if(!el)return;
+ const c=CCPS.find(x=>x.id===ui.ccp),has=ui.value!==''&&isFinite(ui.value),ok=has&&inRange(c,+ui.value);
+ el.innerHTML=has?`<b class="${ok?'pass':'fail'}">${ok?'PASS, within':'FAIL, outside'} ${c.min} to ${c.max} ${c.unit}</b>${ok?'':'<div>Add a photo to save. Saving opens a CAPA.</div>'}`:`<span class="mute">Limit ${c.min} to ${c.max} ${c.unit}</span>`;
+ evidence.hidden=!has||ok;
+ app.querySelector('[data-act=save]').disabled=!has||(!ok&&!ui.photo);
+}
+let tt;const toastEl=document.getElementById('toast');function toast(m){const t=toastEl;(audit.open?audit:document.body).appendChild(t);t.textContent=m;clearTimeout(tt);tt=setTimeout(()=>t.textContent='',3000)}
+const reset=()=>{ui.value='';ui.photo=''};
+
+/* ---------- Actions ---------- */
+const Actions={
+ tab(a){ui.tab=a;render();scrollTo(0,0)},
+ shift(a){ui.shift=a;ui.sup='';reset();render()},
+ pick(a){ui.ccp=a;reset();Actions.tab('log')},
+ ccp(a){ui.ccp=a;reset();render()},
+ net(){offline=!offline;S.offline=offline;Store.save();render();sync()},
+ lang(){lang=lang==='en'?'bn':'en';try{localStorage.setItem('lc-lang',lang)}catch(e){}render()},
+ audit(){drawAudit();audit.showModal()},
+ closeAudit(){audit.close()},
+ recal(id){ui.tool=id;Actions.tab('cal')},
+ async copy(){try{await navigator.clipboard.writeText(csv());toast('CSV copied')}catch(e){document.getElementById('csv').select();toast('Copy the selected text')}},
+ async download(){try{await downloads.save({filename:`audit-${day()}-shift-${ui.shift}.csv`,data:csv()})}catch(e){toast('Download did not finish. Use Copy CSV.')}},
+ tool(a){ui.tool=a;render()},
+ ok(a){ui.ok=!!a;render()},
+ demoScan(){const i=S.tools.findIndex(t=>t.id===ui.tool);ui.tool=S.tools[(i+1)%S.tools.length].id;toast('Scanned '+ui.tool);render()},
+ save(){const c=CCPS.find(x=>x.id===ui.ccp),v=+ui.value,pass=inRange(c,v);
+  if(locked()||ui.value===''||(!pass&&!ui.photo))return;
+  const ts=Date.now();S.logs.push({id:uid(),date:day(),shift:ui.shift,ccp:c.id,value:v,pass,photo:ui.photo,ts});
+  if(!pass)S.capas.push({id:uid(),ccp:c.id,shift:ui.shift,title:`${c.name} read ${v} ${c.unit}`,photo:ui.photo,ts});
+  reset();toast(pass?'Reading saved':'Reading saved and CAPA opened');Store.commit('log',`Shift ${ui.shift} ${c.name} ${v} ${c.unit}${pass?'':' + CAPA'}`)},
+ saveCal(){const t=S.tools.find(x=>x.id===ui.tool),ts=Date.now();if(!ui.date||ui.date>day())return toast('Pick today or an earlier date');
+  S.cals.push({tool:t.id,date:ui.date,ok:ui.ok,ts});t.failed=!ui.ok;
+  if(ui.ok)t.last=ui.date;else S.capas.push({id:uid(),tool:t.id,shift:ui.shift,title:t.id+' failed calibration',ts});
+  toast('Calibration saved');Store.commit('calibration',t.id+' calibration')},
+ close(id){const c=S.capas.find(x=>x.id===id),fix=document.getElementById('fix-'+id).value.trim();
+  if(!fix)return toast('Write the corrective action first');
+  if(!recheckOk(c))return;c.closed=Date.now();c.action=fix;toast('CAPA closed');Store.commit('capa-close','CAPA closed: '+c.title)},
+ lock(){if(blockers().length||!ui.sup.trim())return;S.locks[day()+ui.shift]=ui.sup.trim();toast('Shift locked');Store.commit('lock','Shift '+ui.shift+' locked')}
+};
+
+/* ---------- Events ---------- */
+document.addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(b&&!b.disabled)Actions[b.dataset.act](b.dataset.arg)});
+document.addEventListener('input',e=>{const t=e.target;
+ if(t.id.startsWith('fix-')){const id=t.id.slice(4),has=!!t.value.trim();ui.fix[id]=t.value;document.getElementById('done-'+id).textContent=(has?'✓':'✗')+' Corrective action written';document.getElementById('done-'+id).className=has?'pass':'warn';app.querySelector(`[data-act=close][data-arg="${id}"]`).disabled=!has||!recheckOk(S.capas.find(c=>c.id===id))}
+ if(t.id==='value'){ui.value=t.value;check()}
+ if(t.id==='sup'){ui.sup=t.value;app.querySelector('[data-act=lock]').disabled=blockers().length>0||!t.value.trim()}});
+document.addEventListener('change',async e=>{const t=e.target;
+ if(t.id==='date'){ui.date=t.value>day()?day():t.value;render()}
+ const f=t.files&&t.files[0];if(!f)return;
+ try{const img=await createImageBitmap(f);
+  if(t.id==='photo'){const k=Math.min(1,800/img.width),cv=document.createElement('canvas');cv.width=img.width*k;cv.height=img.height*k;cv.getContext('2d').drawImage(img,0,0,cv.width,cv.height);ui.photo=cv.toDataURL('image/jpeg',.7);render()}
+  if(t.id==='qr'){if(!('BarcodeDetector'in window))return toast('This browser can’t read QR codes. Tap an instrument.');
+   const found=await new BarcodeDetector({formats:['qr_code']}).detect(img);
+   const tool=S.tools.find(x=>found.some(q=>q.rawValue.trim()===x.id));
+   if(tool){ui.tool=tool.id;render()}else toast('No matching instrument code. Try again.')}
+ }catch(err){toast('Could not read that image. Try another.')}});
+addEventListener('online',()=>{render();sync()});addEventListener('offline',render);
+Store.load().then(()=>{S.sync=S.sync||[];offline=!!S.offline;render();sync();if(window.claude&&claude.use)claude.use('downloads').then(d=>{downloads=d;if(audit.open)drawAudit()})});
+</script>
+</body>
+</html>
