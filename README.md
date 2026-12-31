@@ -1,5 +1,7 @@
 # Line Check — Food Processing QC & Calibration Log
 
+Live Demo: bikramdev.github.io/line-check/
+
 A mobile-first, offline-ready **MVP prototype** designed for food processing plants and quality labs to replace paper-based shift logs with structured Critical Control Point (CCP) tracking, calibration alerts, CAPA blockers, and audit-ready shift verification.
 
 > **Status:** Interactive MVP Prototype (Simulated IndexedDB/local storage & mock data; PostgreSQL + FastAPI backend architecture planned).
