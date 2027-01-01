@@ -79,8 +79,9 @@ function sync(){clearTimeout(timer);if(online()&&S.queue.length)timer=setTimeout
 /* ---------- Rules ---------- */
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,5);
 const inRange=(c,v)=>v>=c.min&&v<=c.max;
-const shiftLogs=()=>S.logs.filter(l=>l.date===day()&&l.shift===ui.shift);
-const latest=id=>shiftLogs().filter(l=>l.ccp===id).pop();
+const shiftLogs=(d=ui.viewDate)=>S.logs.filter(l=>l.date===d&&l.shift===ui.shift);
+const latest=(id,d=ui.viewDate)=>shiftLogs(d).filter(l=>l.ccp===id).pop();
+
 const openCapas=()=>S.capas.filter(c=>!c.closed);
 const due=t=>plus(t.last,t.every);
 const dueSoon=()=>S.tools.filter(t=>t.failed||due(t)<=plus(day(),7));
