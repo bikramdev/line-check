@@ -46,7 +46,6 @@ b.fail,.card.fail,.chip.fail,#evidence .card{background:var(--red-bg);border-col
 .pill.warn{background:var(--amber-bg);border-color:var(--amber);color:#92400E}
 .pill.bad{background:var(--red-bg);border-color:var(--red);color:#991B1B}
 .blocker-bar{background:var(--red-bg);border:2px solid var(--red);border-radius:16px;padding:10px 12px;margin:8px 0 12px;color:#991B1B;font-weight:800}
-
 </style>
 </head>
 <body>
@@ -60,7 +59,7 @@ const CCPS=[{id:'cook',name:'Cooker core temperature',unit:'°C',min:72,max:95},
 const day=(d=new Date())=>[d.getFullYear(),d.getMonth()+1,d.getDate()].map(n=>String(n).padStart(2,'0')).join('-');
 const plus=(s,n)=>{const d=new Date(s+'T12:00');d.setDate(d.getDate()+n);return day(d)};
 const ago=n=>plus(day(),-n);
-const seed=()=>({logs:[{id:'s1',date:day(),shift:'A',ccp:'cook',value:78.4,pass:true,ts:Date.now()-72e5},{id:'s2',date:day(),shift:'A',ccp:'chill',value:2.6,pass:true,ts:Date.now()-36e5}],capas:[],cals:[],locks:{},queue:[],
+const seed=()=>({logs:[{id:'s1',date:day(),shift:'A',ccp:'cook',value:78.4,pass:true,ts:Date.now()-72e5},{id:'s2',date:day(),shift:'A',ccp:'chill',value:2.6,pass:true,ts:Date.now()-36e5}],capas:[],cals:[],locks:{},queue:[],sync:[],
  tools:[{id:'TH-01',name:'Probe thermometer',every:30,last:ago(34)},{id:'PH-02',name:'pH meter',every:7,last:ago(3)},{id:'SC-03',name:'Platform scale',every:90,last:ago(20)}]});
 
 /* ---------- Store: IndexedDB with offline queue ---------- */
@@ -75,7 +74,7 @@ const Store={
 };
 const online=()=>navigator.onLine&&!offline;
 let timer;
-function sync(){clearTimeout(timer);if(online()&&S.queue.length)timer=setTimeout(()=>{if(!online())return;const at=Date.now();S.sync=S.sync.concat(S.queue.map(q=>({...q,at}))).slice(-50);S.queue=[];Store.save();render()},2500)}
+function sync(){clearTimeout(timer);if(online()&&S.queue.length)timer=setTimeout(()=>{if(!online())return;const at=Date.now();S.sync=(S.sync||[]).concat(S.queue.map(q=>({...q,at}))).slice(-50);S.queue=[];Store.save();render()},2500)}
 
 /* ---------- Rules ---------- */
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,5);
@@ -93,6 +92,23 @@ const recheckOk=c=>c.ccp?S.logs.some(l=>l.ccp===c.ccp&&l.pass&&l.ts>c.ts):S.cals
 function stats(){const last=CCPS.map(c=>latest(c.id)).filter(Boolean),over=S.tools.filter(t=>t.failed||due(t)<day());
  return{logged:last.length,pass:last.filter(l=>l.pass).length,fail:last.filter(l=>!l.pass).length,missing:CCPS.filter(c=>!latest(c.id)),capas:openCapas(),over,soon:S.tools.filter(t=>!over.includes(t)&&due(t)<=plus(day(),7))}}
 
+function statusStrip(x){
+  const active=x.pass+S.tools.filter(t=>!x.over.includes(t)&&!x.soon.includes(t)).length;
+  const pending=x.missing.length+x.soon.length;
+  const blocked=x.fail+x.capas.length+x.over.length;
+  const L=lang==='bn'
+    ?{a:'চালু',p:'চলমান',b:'বন্ধ/আটকে',q:'কিউ',fix:'ঠিক করুন'}
+    :{a:'Active',p:'Pending',b:'Blocked',q:'Queued',fix:'Fix'};
+  return `
+    <div class="strip">
+      <button class="pill ok ${ui.filter==='active'?'on':''}" data-act="filter" data-arg="active">🟢 ${L.a} ${active}</button>
+      <button class="pill warn ${ui.filter==='pending'?'on':''}" data-act="filter" data-arg="pending">🟡 ${L.p} ${pending}</button>
+      <button class="pill bad ${ui.filter==='blocked'?'on':''}" data-act="filter" data-arg="blocked">🔴 ${L.b} ${blocked}</button>
+      ${S.queue.length?`<span class="pill">⏳ ${L.q} ${S.queue.length}</span>`:''}
+    </div>
+    ${blocked?`<div class="blocker-bar row"><span>${L.b}: ${x.capas.length} CAPA • ${x.over.length} cal • ${x.fail} fail</span>${chip(L.fix,false,'tab','verify')}</div>`:''}`;
+}
+
 /* ---------- Language ---------- */
 let lang='en';try{lang=localStorage.getItem('lc-lang')||'en'}catch(e){}
 const BN={'Shift dashboard':'শিফট ড্যাশবোর্ড','Log a reading':'রিডিং লিখুন','Calibration log':'ক্যালিব্রেশন লগ','Shift verify':'শিফট যাচাই','Critical control points':'গুরুত্বপূর্ণ নিয়ন্ত্রণ বিন্দু','Shift':'শিফট','Log':'লগ','Calibrate':'ক্যালিব্রেট','Verify':'যাচাই','Audit summary':'অডিট সারাংশ','Save reading':'রিডিং সেভ করুন','Save calibration':'ক্যালিব্রেশন সেভ করুন','Lock shift':'শিফট লক করুন','Close CAPA':'CAPA বন্ধ করুন','Log re-check':'পুনঃপরীক্ষা লিখুন','Scan QR with camera':'ক্যামেরায় QR স্ক্যান করুন','Simulate a scan':'স্ক্যান সিমুলেট করুন','Sync log':'সিঙ্ক লগ','Missing CCPs':'বাকি CCP','Open CAPAs':'খোলা CAPA','Failing CCPs':'ব্যর্থ CCP','Copy CSV':'CSV কপি করুন','Download CSV':'CSV ডাউনলোড','Close':'বন্ধ করুন'};
@@ -101,7 +117,7 @@ const T=k=>lang==='bn'&&BN[k]||k;
 /* ---------- Offline queue view ---------- */
 const time=t=>new Date(t).toLocaleTimeString();
 const syncPanel=()=>`<h2>${T('Sync log')}</h2>${card(`<div class="row"><b class="${S.queue.length||!online()?'warn':'pass'}">${S.queue.length?S.queue.length+' waiting in IndexedDB':online()?'Synced':'Offline, nothing queued'}</b>${chip(offline?'Go online':'Tap to test offline',offline,'net','',offline?'warn':'')}</div><div class="mute">${online()?'Online':'Offline: entries stay queued'}. Server sync is simulated.</div>
- ${S.queue.map(q=>`<div class="warn">⏳ ${esc(q.label||q.type)} <span class="mute">queued ${time(q.ts)}</span></div>`).join('')}${S.sync.slice(-8).reverse().map(q=>`<div class="pass">✓ ${esc(q.label||q.type)} <span class="mute">sent ${time(q.at)}</span></div>`).join('')}`)}`;
+ ${(S.queue||[]).map(q=>`<div class="warn">⏳ ${esc(q.label||q.type)} <span class="mute">queued ${time(q.ts)}</span></div>`).join('')}${(S.sync||[]).slice(-8).reverse().map(q=>`<div class="pass">✓ ${esc(q.label||q.type)} <span class="mute">sent ${time(q.at)}</span></div>`).join('')}`)}`;
 
 /* ---------- Audit summary ---------- */
 function rows(){const x=stats(),R=[['Section','Item','Status','Detail'],['Shift',ui.shift,locked()?'Locked':'Open',day()]];
@@ -126,12 +142,13 @@ function ring(n,of){const C=2*Math.PI*52;return `<svg viewBox="0 0 120 120" widt
 /* ---------- Screens ---------- */
 const Screens={
  home(){const x=stats(),n=CCPS.length;
+  const list=CCPS.filter(c=>{const l=latest(c.id);if(ui.filter==='blocked')return l&&!l.pass;if(ui.filter==='pending')return !l;if(ui.filter==='active')return l&&l.pass;return true});
   return `<h1>${T('Shift dashboard')}</h1>${shifts()}<p></p>
-  {statusStrip(x)}
+  ${statusStrip(x)}
   ${card(`<div class="row">${ring(x.logged,n)}<div><div class="big">${x.missing.length}</div><div class="mute">CCPs left to log</div></div></div>`,x.missing.length?'warn':'pass')}
   <div class="grid">${card(`<div class="big">${x.pass}</div>CCPs passing<div class="mute">latest reading</div>`,x.pass?'pass':'')}${card(`<div class="big">${x.fail}</div>CCPs failing<div class="mute">latest reading</div>`,x.fail?'fail':'')}${card(`<div class="big">${x.capas.length}</div>${T('Open CAPAs')}<div class="mute">all shifts</div>`,x.capas.length?'fail':'')}${card(`<div class="big">${x.over.length}</div>Calibrations overdue or failed<div class="mute">${x.soon.length} more due in 7 days</div>`,x.over.length?'fail':x.soon.length?'warn':'')}</div>
   ${btn(T('Log a reading'),'tab','log')}
-  <h2>${T('Critical control points')}</h2>${CCPS.map(c=>{const l=latest(c.id);return card(`<div class="row"><div>${c.name}<div class="mute">${c.min} to ${c.max} ${c.unit}</div></div>${chip(l?l.value+' '+(l.pass?'PASS':'FAIL'):'Log',false,'pick',c.id,l?(l.pass?'pass':'fail'):'warn')}</div>`)}).join('')}${syncPanel()}`},
+  <h2>${T('Critical control points')}</h2>${list.map(c=>{const l=latest(c.id);return card(`<div class="row"><div>${c.name}<div class="mute">${c.min} to ${c.max} ${c.unit}</div></div>${chip(l?l.value+' '+(l.pass?'PASS':'FAIL'):'Log',false,'pick',c.id,l?(l.pass?'pass':'fail'):'warn')}</div>`)}).join('')}${syncPanel()}`},
  log(){const c=CCPS.find(x=>x.id===ui.ccp);
   return `<h1>${T('Log a reading')}</h1>${shifts()}${locked()?card('This shift is locked. Choose another shift to log.'):`
   <p class="row" style="justify-content:flex-start">${CCPS.map(x=>chip(x.name,x.id===c.id,'ccp',x.id)).join('')}</p>
@@ -207,8 +224,8 @@ const Actions={
  close(id){const c=S.capas.find(x=>x.id===id),fix=document.getElementById('fix-'+id).value.trim();
   if(!fix)return toast('Write the corrective action first');
   if(!recheckOk(c))return;c.closed=Date.now();c.action=fix;toast('CAPA closed');Store.commit('capa-close','CAPA closed: '+c.title)},
- lock(){if(blockers().length||!ui.sup.trim())return;S.locks[day()+ui.shift]=ui.sup.trim();toast('Shift locked');Store.commit('lock','Shift '+ui.shift+' locked')}
- filter(a){ui.filter=ui.filter===a?'all':a;render()},
+ lock(){if(blockers().length||!ui.sup.trim())return;S.locks[day()+ui.shift]=ui.sup.trim();toast('Shift locked');Store.commit('lock','Shift '+ui.shift+' locked')},
+ filter(a){ui.filter=ui.filter===a?'all':a;render()}
 };
 
 /* ---------- Events ---------- */
