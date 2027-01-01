@@ -121,7 +121,7 @@ function historyPanel(){
   const list=shiftLogs(ui.viewDate);
   return `<h2>History review</h2>`+card(`
     <div class="row">
-      <label style="flex:1;margin:0">Date<input type="date" max="${day()}" value="${ui.viewDate}" onchange="ui.viewDate=this.value||day();render()"></label>
+      <label style="flex:1;margin:0">Date<input id="viewDate" type="date" max="${day()}" value="${ui.viewDate}"></label>
       ${chip('Reset shift',false,'resetShift','','warn')}
     </div>
     ${list.length?list.slice().reverse().map(l=>{
@@ -134,7 +134,7 @@ function historyPanel(){
   `);
 }
 
- const syncPanel=()=>`<h2>${T('Sync log')}</h2>${card(`<div class="row"><b class="${S.queue.length||!online()?'warn':'pass'}">${S.queue.length?S.queue.length+' waiting in IndexedDB':online()?'Synced':'Offline, nothing queued'}</b>${chip(offline?'Go online':'Tap to test offline',offline,'net','',offline?'warn':'')}</div><div class="mute">${online()?'Online':'Offline: entries stay queued'}. Server sync is simulated.</div>
+const syncPanel=()=>`<h2>${T('Sync log')}</h2>${card(`<div class="row"><b class="${S.queue.length||!online()?'warn':'pass'}">${S.queue.length?S.queue.length+' waiting in IndexedDB':online()?'Synced':'Offline, nothing queued'}</b>${chip(offline?'Go online':'Tap to test offline',offline,'net','',offline?'warn':'')}</div><div class="mute">${online()?'Online':'Offline: entries stay queued'}. Server sync is simulated.</div>
  ${(S.queue||[]).map(q=>`<div class="warn">⏳ ${esc(q.label||q.type)} <span class="mute">queued ${time(q.ts)}</span></div>`).join('')}${(S.sync||[]).slice(-8).reverse().map(q=>`<div class="pass">✓ ${esc(q.label||q.type)} <span class="mute">sent ${time(q.at)}</span></div>`).join('')}`)}`;
 
 /* ---------- Audit summary ---------- */
@@ -251,8 +251,7 @@ const Actions={
   ui.sup='';
   toast(`Shift ${ui.shift} reset`);
   Store.commit('reset',`Shift ${ui.shift} reset`);
-}
-
+ },
  filter(a){ui.filter=ui.filter===a?'all':a;render()}
 };
 
@@ -263,6 +262,7 @@ document.addEventListener('input',e=>{const t=e.target;
  if(t.id==='value'){ui.value=t.value;check()}
  if(t.id==='sup'){ui.sup=t.value;app.querySelector('[data-act=lock]').disabled=blockers().length>0||!t.value.trim()}});
 document.addEventListener('change',async e=>{const t=e.target;
+ if(t.id==='viewDate'){ui.viewDate=t.value||day();render();return}
  if(t.id==='date'){ui.date=t.value>day()?day():t.value;render()}
  const f=t.files&&t.files[0];if(!f)return;
  try{const img=await createImageBitmap(f);
