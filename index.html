@@ -64,7 +64,7 @@ const seed=()=>({logs:[{id:'s1',date:day(),shift:'A',ccp:'cook',value:78.4,pass:
 
 /* ---------- Store: IndexedDB with offline queue ---------- */
 let S,db,memoryOnly=false,offline=false;
-const ui={tab:'home',shift:'A',ccp:'cook',value:'',photo:'',tool:'TH-01',date:day(),ok:true,sup:'',fix:{},filter:'all'};
+const ui={tab:'home',shift:'A',viewDate:day(),ccp:'cook',value:'',photo:'',tool:'TH-01',date:day(),ok:true,sup:'',fix:{},filter:'all'};
 
 const Store={
  open:()=>new Promise((res,rej)=>{const r=indexedDB.open('linecheck',1);r.onupgradeneeded=()=>r.result.createObjectStore('kv');r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)}),
