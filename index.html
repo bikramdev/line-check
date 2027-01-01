@@ -243,6 +243,16 @@ const Actions={
   if(!fix)return toast('Write the corrective action first');
   if(!recheckOk(c))return;c.closed=Date.now();c.action=fix;toast('CAPA closed');Store.commit('capa-close','CAPA closed: '+c.title)},
  lock(){if(blockers().length||!ui.sup.trim())return;S.locks[day()+ui.shift]=ui.sup.trim();toast('Shift locked');Store.commit('lock','Shift '+ui.shift+' locked')},
+ resetShift(){
+  const key=day()+ui.shift;
+  if(!confirm(`Shift ${ui.shift} (${day()}) এর লগ ও লক রিসেট করবেন?`))return;
+  S.logs=S.logs.filter(l=>!(l.date===day()&&l.shift===ui.shift));
+  delete S.locks[key];
+  ui.sup='';
+  toast(`Shift ${ui.shift} reset`);
+  Store.commit('reset',`Shift ${ui.shift} reset`);
+}
+
  filter(a){ui.filter=ui.filter===a?'all':a;render()}
 };
 
