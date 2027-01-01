@@ -166,7 +166,7 @@ const Screens={
   ${card(`<div class="row">${ring(x.logged,n)}<div><div class="big">${x.missing.length}</div><div class="mute">CCPs left to log</div></div></div>`,x.missing.length?'warn':'pass')}
   <div class="grid">${card(`<div class="big">${x.pass}</div>CCPs passing<div class="mute">latest reading</div>`,x.pass?'pass':'')}${card(`<div class="big">${x.fail}</div>CCPs failing<div class="mute">latest reading</div>`,x.fail?'fail':'')}${card(`<div class="big">${x.capas.length}</div>${T('Open CAPAs')}<div class="mute">all shifts</div>`,x.capas.length?'fail':'')}${card(`<div class="big">${x.over.length}</div>Calibrations overdue or failed<div class="mute">${x.soon.length} more due in 7 days</div>`,x.over.length?'fail':x.soon.length?'warn':'')}</div>
   ${btn(T('Log a reading'),'tab','log')}
-  <h2>${T('Critical control points')}</h2>${list.map(c=>{const l=latest(c.id);return card(`<div class="row"><div>${c.name}<div class="mute">${c.min} to ${c.max} ${c.unit}</div></div>${chip(l?l.value+' '+(l.pass?'PASS':'FAIL'):'Log',false,'pick',c.id,l?(l.pass?'pass':'fail'):'warn')}</div>`)}).join('')}${syncPanel()}`},
+  <h2>${T('Critical control points')}</h2>${list.map(c=>{const l=latest(c.id);return card(`<div class="row"><div>${c.name}<div class="mute">${c.min} to ${c.max} ${c.unit}</div></div>${chip(l?l.value+' '+(l.pass?'PASS':'FAIL'):'Log',false,'pick',c.id,l?(l.pass?'pass':'fail'):'warn')}</div>`)}).join('')}${historyPanel()}${syncPanel()}`},
  log(){const c=CCPS.find(x=>x.id===ui.ccp);
   return `<h1>${T('Log a reading')}</h1>${shifts()}${locked()?card('This shift is locked. Choose another shift to log.'):`
   <p class="row" style="justify-content:flex-start">${CCPS.map(x=>chip(x.name,x.id===c.id,'ccp',x.id)).join('')}</p>
