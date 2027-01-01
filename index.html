@@ -117,7 +117,24 @@ const T=k=>lang==='bn'&&BN[k]||k;
 
 /* ---------- Offline queue view ---------- */
 const time=t=>new Date(t).toLocaleTimeString();
-const syncPanel=()=>`<h2>${T('Sync log')}</h2>${card(`<div class="row"><b class="${S.queue.length||!online()?'warn':'pass'}">${S.queue.length?S.queue.length+' waiting in IndexedDB':online()?'Synced':'Offline, nothing queued'}</b>${chip(offline?'Go online':'Tap to test offline',offline,'net','',offline?'warn':'')}</div><div class="mute">${online()?'Online':'Offline: entries stay queued'}. Server sync is simulated.</div>
+function historyPanel(){
+  const list=shiftLogs(ui.viewDate);
+  return `<h2>History review</h2>`+card(`
+    <div class="row">
+      <label style="flex:1;margin:0">Date<input type="date" max="${day()}" value="${ui.viewDate}" onchange="ui.viewDate=this.value||day();render()"></label>
+      ${chip('Reset shift',false,'resetShift','','warn')}
+    </div>
+    ${list.length?list.slice().reverse().map(l=>{
+      const c=CCPS.find(x=>x.id===l.ccp);
+      return `<div class="row" style="padding:6px 0;border-top:1px solid var(--line)">
+        <div><b>${c?c.name:l.ccp}</b> <span class="mute">${time(l.ts)}</span></div>
+        <b class="${l.pass?'pass':'fail'}">${l.value} ${c?c.unit:''}</b>
+      </div>`;
+    }).join(''):'<p class="mute">এই তারিখ ও শিফটে কোনো লগ নেই।</p>'}
+  `);
+}
+
+ const syncPanel=()=>`<h2>${T('Sync log')}</h2>${card(`<div class="row"><b class="${S.queue.length||!online()?'warn':'pass'}">${S.queue.length?S.queue.length+' waiting in IndexedDB':online()?'Synced':'Offline, nothing queued'}</b>${chip(offline?'Go online':'Tap to test offline',offline,'net','',offline?'warn':'')}</div><div class="mute">${online()?'Online':'Offline: entries stay queued'}. Server sync is simulated.</div>
  ${(S.queue||[]).map(q=>`<div class="warn">⏳ ${esc(q.label||q.type)} <span class="mute">queued ${time(q.ts)}</span></div>`).join('')}${(S.sync||[]).slice(-8).reverse().map(q=>`<div class="pass">✓ ${esc(q.label||q.type)} <span class="mute">sent ${time(q.at)}</span></div>`).join('')}`)}`;
 
 /* ---------- Audit summary ---------- */
