@@ -127,6 +127,7 @@ function ring(n,of){const C=2*Math.PI*52;return `<svg viewBox="0 0 120 120" widt
 const Screens={
  home(){const x=stats(),n=CCPS.length;
   return `<h1>${T('Shift dashboard')}</h1>${shifts()}<p></p>
+  {statusStrip(x)}
   ${card(`<div class="row">${ring(x.logged,n)}<div><div class="big">${x.missing.length}</div><div class="mute">CCPs left to log</div></div></div>`,x.missing.length?'warn':'pass')}
   <div class="grid">${card(`<div class="big">${x.pass}</div>CCPs passing<div class="mute">latest reading</div>`,x.pass?'pass':'')}${card(`<div class="big">${x.fail}</div>CCPs failing<div class="mute">latest reading</div>`,x.fail?'fail':'')}${card(`<div class="big">${x.capas.length}</div>${T('Open CAPAs')}<div class="mute">all shifts</div>`,x.capas.length?'fail':'')}${card(`<div class="big">${x.over.length}</div>Calibrations overdue or failed<div class="mute">${x.soon.length} more due in 7 days</div>`,x.over.length?'fail':x.soon.length?'warn':'')}</div>
   ${btn(T('Log a reading'),'tab','log')}
@@ -207,6 +208,7 @@ const Actions={
   if(!fix)return toast('Write the corrective action first');
   if(!recheckOk(c))return;c.closed=Date.now();c.action=fix;toast('CAPA closed');Store.commit('capa-close','CAPA closed: '+c.title)},
  lock(){if(blockers().length||!ui.sup.trim())return;S.locks[day()+ui.shift]=ui.sup.trim();toast('Shift locked');Store.commit('lock','Shift '+ui.shift+' locked')}
+ filter(a){ui.filter=ui.filter===a?'all':a;render()},
 };
 
 /* ---------- Events ---------- */
