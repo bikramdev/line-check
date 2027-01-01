@@ -25,15 +25,17 @@ A mobile-first, offline-ready **MVP prototype** designed for food processing pla
 - **Database:** Normalized PostgreSQL schema (7 core tables with audit-safe, append-friendly logs).
 - **API:** FastAPI endpoints for idempotent offline sync (`client_temp_id`), auto-CAPA triggers, and transactional shift verification (`FOR UPDATE` + open CAPA/missing CCP checks).
 
-'''mermaid
+```mermaid
 flowchart LR
-A[Shift A/B/C CCP Check] --> B{In Range?}
-B -- Yes --> C[PASS Log]
-B -- No --> D[FAIL + Auto-CAPA]
-C & D --> E[Offline Queue / Sync]
-E --> F{Blockers Clear?}
-F -- No --> G[Lock Shift Blocked]
-F -- Yes --> H[Audit Summary & CSV]'''
+  A[Shift A/B/C CCP Check] --> B{In Range?}
+  B -- Yes --> C[PASS Log]
+  B -- No --> D[FAIL + Auto-CAPA]
+  C & D --> E[Offline Queue / Sync]
+  E --> F{Blockers Clear?}
+  F -- No --> G[Lock Shift Blocked]
+  F -- Yes --> H[Audit Summary & CSV]
+```
+
 
 ## Project Structure
 
