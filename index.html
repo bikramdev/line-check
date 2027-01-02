@@ -56,6 +56,7 @@ b.fail,.card.fail,.chip.fail,#evidence .card{background:var(--red-bg);border-col
 .rpt-photos{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:8px}
 .rpt-photo{border:1px solid var(--edge);border-radius:12px;padding:8px;background:#fff;break-inside:avoid}
 .rpt-photo img{max-height:190px;object-fit:cover;width:100%}
+.rpt-shift-box{border:1px solid #CBD5E1;border-radius:14px;padding:12px;margin:12px 0;background:#fff;break-inside:avoid}
 @media print{
   @page{size:A4 portrait;margin:12mm}
   body{background:#fff;color:#000;font-size:13px}
@@ -63,11 +64,12 @@ b.fail,.card.fail,.chip.fail,#evidence .card{background:var(--red-bg);border-col
   #print-report{display:block !important;max-width:100%;margin:0;padding:0}
   .rpt-head{display:flex;justify-content:space-between;align-items:flex-start;border-bottom:2px solid #0F172A;padding-bottom:8px;margin-bottom:12px}
   .rpt-head h1{margin:0;font-size:22px}
-  .rpt-diagram{display:flex;gap:16px;align-items:center;border:1px solid #CBD5E1;border-radius:12px;padding:12px;margin-bottom:14px;break-inside:avoid}
+  .rpt-diagram{display:flex;gap:16px;align-items:center;border:1px solid #CBD5E1;border-radius:12px;padding:10px;margin:10px 0;break-inside:avoid}
   .rpt-bars{flex:1}
-  .rpt-bar-row{margin:6px 0}
-  .rpt-bar-track{height:12px;background:#E2E8F0;border-radius:999px;overflow:hidden;margin-top:3px}
+  .rpt-bar-row{margin:5px 0}
+  .rpt-bar-track{height:11px;background:#E2E8F0;border-radius:999px;overflow:hidden;margin-top:3px}
   .rpt-bar-fill{height:100%}
+  .rpt-shift-box{break-inside:avoid;page-break-inside:avoid}
   .rpt-table tr,.rpt-kpi,.rpt-photo{break-inside:avoid}
 }
 </style>
@@ -81,6 +83,7 @@ b.fail,.card.fail,.chip.fail,#evidence .card{background:var(--red-bg);border-col
 <script>
 /* ---------- Mock data ---------- */
 const CCPS=[{id:'cook',name:'Cooker core temperature',unit:'°C',min:72,max:95},{id:'chill',name:'Blast chiller temperature',unit:'°C',min:0,max:4},{id:'ph',name:'Sauce acidity',unit:'pH',min:3.8,max:4.6},{id:'san',name:'Sanitizer strength',unit:'ppm',min:150,max:400}];
+const SHIFTS=['A','B','C'];
 const day=(d=new Date())=>[d.getFullYear(),d.getMonth()+1,d.getDate()].map(n=>String(n).padStart(2,'0')).join('-');
 const plus=(s,n)=>{const d=new Date(s+'T12:00');d.setDate(d.getDate()+n);return day(d)};
 const ago=n=>plus(day(),-n);
@@ -104,13 +107,13 @@ function sync(){clearTimeout(timer);if(online()&&S.queue.length)timer=setTimeout
 /* ---------- Rules ---------- */
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,5);
 const inRange=(c,v)=>v>=c.min&&v<=c.max;
-const shiftLogs=(d=ui.viewDate)=>S.logs.filter(l=>l.date===d&&l.shift===ui.shift);
-const latest=(id,d=ui.viewDate)=>shiftLogs(d).filter(l=>l.ccp===id).pop();
+const shiftLogs=(d=ui.viewDate,sh=ui.shift)=>S.logs.filter(l=>l.date===d&&l.shift===sh);
+const latest=(id,d=ui.viewDate,sh=ui.shift)=>shiftLogs(d,sh).filter(l=>l.ccp===id).pop();
 
 const openCapas=()=>S.capas.filter(c=>!c.closed);
 const due=t=>plus(t.last,t.every);
 const dueSoon=()=>S.tools.filter(t=>t.failed||due(t)<=plus(day(),7));
-const locked=()=>S.locks[day()+ui.shift];
+const locked=(sh=ui.shift,d=day())=>S.locks[d+sh];
 const blockers=()=>[...openCapas().map(c=>'Open CAPA: '+c.title),...CCPS.filter(c=>!latest(c.id)).map(c=>'Missing CCP: '+c.name),...CCPS.filter(c=>latest(c.id)&&!latest(c.id).pass).map(c=>'Latest reading fails: '+c.name)];
 const recheckOk=c=>c.ccp?S.logs.some(l=>l.ccp===c.ccp&&l.pass&&l.ts>c.ts):S.cals.some(k=>k.tool===c.tool&&k.ok&&k.ts>c.ts);
 
@@ -143,7 +146,7 @@ const T=k=>lang==='bn'&&BN[k]||k;
 /* ---------- Offline queue view ---------- */
 const time=t=>new Date(t).toLocaleTimeString();
 function historyPanel(){
-  const list=shiftLogs(ui.viewDate);
+  const list=shiftLogs(ui.viewDate,ui.shift);
   return `<h2>History review</h2>`+card(`
     <div class="row">
       <label style="flex:1;margin:0">Date<input id="viewDate" type="date" max="${day()}" value="${ui.viewDate}"></label>
@@ -172,57 +175,83 @@ function rows(){const x=stats(),R=[['Section','Item','Status','Detail'],['Shift'
 const csv=()=>rows().map(r=>r.map(v=>{v=String(v);if(/^[=+\-@]/.test(v))v="'"+v;return'"'+v.replace(/"/g,'""')+'"'}).join(',')).join('\r\n');
 let downloads=null;
 const tone=r=>r[0]==='FAIL reading'||/^(FAIL|FAILED|MISSING|OVERDUE)$/.test(r[2])||(r[0]==='CAPA'&&r[2]==='Open')?'fail':r[2]==='DUE SOON'||r[2]==='Open'?'warn':'pass';
+
+function shiftStats(d,sh){
+  const logs=shiftLogs(d,sh);
+  const last=CCPS.map(c=>latest(c.id,d,sh)).filter(Boolean);
+  const pass=last.filter(l=>l.pass).length;
+  const fail=last.filter(l=>!l.pass).length;
+  const missing=CCPS.length-last.length;
+  return {logs,logged:last.length,pass,fail,missing,lock:locked(sh,d)};
+}
+
 function buildPrintReport(){
-  const x=stats(),n=CCPS.length,lk=locked(),d=ui.viewDate||day();
+  const x=stats(),n=CCPS.length,d=ui.viewDate||day();
   const pct=v=>Math.round((v/Math.max(1,n))*100);
-  const dayLogs=S.logs.filter(l=>l.date===d&&l.shift===ui.shift);
-  const photos=dayLogs.filter(l=>l.photo).concat(S.capas.filter(c=>c.photo&&day(new Date(c.ts))===d));
-  const ccpRows=CCPS.map(c=>{
-    const l=latest(c.id,d);
-    const st=l?(l.pass?'PASS':'FAIL'):'MISSING';
-    return `<tr><td>${esc(c.name)}</td><td>${c.min}–${c.max} ${c.unit}</td><td>${l?esc(l.value+' '+c.unit):'—'}</td><td><b>${st}</b></td><td>${l?time(l.ts):'—'}</td></tr>`;
+  const allDay=SHIFTS.map(sh=>({sh,...shiftStats(d,sh)}));
+  const totalLogs=allDay.reduce((a,s)=>a+s.logs.length,0);
+  const totalPass=allDay.reduce((a,s)=>a+s.pass,0);
+  const totalFail=allDay.reduce((a,s)=>a+s.fail,0);
+  const dayCapas=S.capas.filter(c=>day(new Date(c.ts))===d||!c.closed);
+  const photos=S.logs.filter(l=>l.date===d&&l.photo).concat(S.capas.filter(c=>c.photo&&day(new Date(c.ts))===d));
+
+  const shiftSections=allDay.map(s=>{
+    const ccpRows=CCPS.map(c=>{
+      const l=latest(c.id,d,s.sh);
+      const st=l?(l.pass?'PASS':'FAIL'):'MISSING';
+      return `<tr><td>${esc(c.name)}</td><td>${c.min}–${c.max} ${c.unit}</td><td>${l?esc(l.value+' '+c.unit):'—'}</td><td><b>${st}</b></td><td>${l?time(l.ts):'—'}</td></tr>`;
+    }).join('');
+    const logRows=s.logs.length?s.logs.slice().reverse().map(l=>{
+      const c=CCPS.find(k=>k.id===l.ccp);
+      return `<tr><td>${time(l.ts)}</td><td>${esc(c?c.name:l.ccp)}</td><td>${esc(l.value+' '+(c?c.unit:''))}</td><td><b>${l.pass?'PASS':'FAIL'}</b></td></tr>`;
+    }).join(''):'<tr><td colspan="4">No readings recorded in this shift.</td></tr>';
+
+    return `
+      <div class="rpt-shift-box">
+        <div class="row" style="margin-bottom:6px">
+          <h2 style="margin:0">Shift ${s.sh}</h2>
+          <span class="mute">Status: <b>${s.lock?'Locked by '+esc(s.lock):'Open'}</b> • Logs: <b>${s.logs.length}</b></span>
+        </div>
+        <div class="rpt-diagram">
+          ${ring(s.logged,n)}
+          <div class="rpt-bars">
+            <div class="rpt-bar-row"><b>Pass (${s.pass}/${n})</b><div class="rpt-bar-track"><div class="rpt-bar-fill" style="width:${pct(s.pass)}%;background:var(--green)"></div></div></div>
+            <div class="rpt-bar-row"><b>Missing (${s.missing}/${n})</b><div class="rpt-bar-track"><div class="rpt-bar-fill" style="width:${pct(s.missing)}%;background:var(--amber)"></div></div></div>
+            <div class="rpt-bar-row"><b>Fail (${s.fail}/${n})</b><div class="rpt-bar-track"><div class="rpt-bar-fill" style="width:${pct(s.fail)}%;background:var(--red)"></div></div></div>
+          </div>
+        </div>
+        <table class="rpt-table"><thead><tr><th>CCP (Latest)</th><th>Limits</th><th>Reading</th><th>Status</th><th>Time</th></tr></thead><tbody>${ccpRows}</tbody></table>
+        <table class="rpt-table"><thead><tr><th>Time</th><th>Reading Log</th><th>Value</th><th>Result</th></tr></thead><tbody>${logRows}</tbody></table>
+      </div>
+    `;
   }).join('');
-  const capaRows=S.capas.length?S.capas.map(c=>`<tr><td>${esc(c.title)}</td><td>Shift ${esc(c.shift)}</td><td>${c.closed?'Closed':'Open'}</td><td>${esc(c.action||'Pending corrective action')}</td></tr>`).join(''):'<tr><td colspan="4">No CAPA records.</td></tr>';
+
+  const capaRows=dayCapas.length?dayCapas.map(c=>`<tr><td>${esc(c.title)}</td><td>Shift ${esc(c.shift)}</td><td>${c.closed?'Closed':'Open'}</td><td>${esc(c.action||'Pending corrective action')}</td></tr>`).join(''):'<tr><td colspan="4">No CAPA records.</td></tr>';
   const calRows=S.tools.map(t=>{
     const st=t.failed?'FAILED':x.over.includes(t)?'OVERDUE':x.soon.includes(t)?'DUE SOON':'OK';
     return `<tr><td>${esc(t.id)} — ${esc(t.name)}</td><td>${esc(t.last)}</td><td>${esc(due(t))}</td><td><b>${st}</b></td></tr>`;
   }).join('');
-  const logRows=dayLogs.length?dayLogs.slice().reverse().map(l=>{
-    const c=CCPS.find(k=>k.id===l.ccp);
-    return `<tr><td>${time(l.ts)}</td><td>${esc(c?c.name:l.ccp)}</td><td>${esc(l.value+' '+(c?c.unit:''))}</td><td><b>${l.pass?'PASS':'FAIL'}</b></td></tr>`;
-  }).join(''):'<tr><td colspan="4">No readings recorded for this date and shift.</td></tr>';
 
   document.getElementById('print-report').innerHTML=`
     <div class="rpt-head">
       <div>
-        <h1>Line Check — Daily QC & Audit Report</h1>
-        <div class="mute">Date: <b>${esc(d)}</b> • Shift: <b>${esc(ui.shift)}</b> • Status: <b>${lk?'Locked by '+esc(lk):'Open'}</b></div>
+        <h1>Line Check — All-Shift Daily QC & Audit Report</h1>
+        <div class="mute">Date: <b>${esc(d)}</b> • Shifts Included: <b>A, B, C</b></div>
       </div>
       <div class="mute" style="text-align:right">Generated:<br>${new Date().toLocaleString()}</div>
     </div>
     <div class="rpt-kpis">
-      <div class="rpt-kpi"><span class="mute">Logged</span><b>${x.logged}/${n}</b></div>
-      <div class="rpt-kpi"><span class="mute">Passing</span><b class="pass">${x.pass}</b></div>
-      <div class="rpt-kpi"><span class="mute">Failing</span><b class="fail">${x.fail}</b></div>
+      <div class="rpt-kpi"><span class="mute">Total Logs</span><b>${totalLogs}</b></div>
+      <div class="rpt-kpi"><span class="mute">Latest Pass</span><b class="pass">${totalPass}</b></div>
+      <div class="rpt-kpi"><span class="mute">Latest Fail</span><b class="fail">${totalFail}</b></div>
       <div class="rpt-kpi"><span class="mute">Open CAPAs</span><b class="fail">${x.capas.length}</b></div>
     </div>
-    <div class="rpt-diagram">
-      ${ring(x.logged,n)}
-      <div class="rpt-bars">
-        <div class="rpt-bar-row"><b>Pass (${x.pass}/${n})</b><div class="rpt-bar-track"><div class="rpt-bar-fill" style="width:${pct(x.pass)}%;background:var(--green)"></div></div></div>
-        <div class="rpt-bar-row"><b>Missing (${x.missing.length}/${n})</b><div class="rpt-bar-track"><div class="rpt-bar-fill" style="width:${pct(x.missing.length)}%;background:var(--amber)"></div></div></div>
-        <div class="rpt-bar-row"><b>Fail (${x.fail}/${n})</b><div class="rpt-bar-track"><div class="rpt-bar-fill" style="width:${pct(x.fail)}%;background:var(--red)"></div></div></div>
-      </div>
-    </div>
-    <h2>Critical Control Points (Latest)</h2>
-    <table class="rpt-table"><thead><tr><th>CCP</th><th>Limits</th><th>Reading</th><th>Status</th><th>Time</th></tr></thead><tbody>${ccpRows}</tbody></table>
-    <h2>Shift Reading Log (${d})</h2>
-    <table class="rpt-table"><thead><tr><th>Time</th><th>CCP</th><th>Value</th><th>Result</th></tr></thead><tbody>${logRows}</tbody></table>
+    ${shiftSections}
     <h2>CAPA Tickets</h2>
     <table class="rpt-table"><thead><tr><th>Issue</th><th>Shift</th><th>Status</th><th>Corrective Action</th></tr></thead><tbody>${capaRows}</tbody></table>
     <h2>Instrument Calibration</h2>
     <table class="rpt-table"><thead><tr><th>Instrument</th><th>Last Cal</th><th>Next Due</th><th>Status</th></tr></thead><tbody>${calRows}</tbody></table>
-    ${photos.length?`<h2>Evidence Photos</h2><div class="rpt-photos">${photos.map(p=>`<div class="rpt-photo"><img src="${p.photo}" alt="Evidence"><div class="mute" style="margin-top:4px">${esc(p.title||p.ccp||'Evidence')}</div></div>`).join('')}</div>`:''}
+    ${photos.length?`<h2>Evidence Photos (${d})</h2><div class="rpt-photos">${photos.map(p=>`<div class="rpt-photo"><img src="${p.photo}" alt="Evidence"><div class="mute" style="margin-top:4px">Shift ${esc(p.shift||'-')} • ${esc(p.title||p.ccp||'Evidence')}</div></div>`).join('')}</div>`:''}
   `;
 }
 function drawAudit(){audit.innerHTML=`<div class="row"><h2>${T('Audit summary')}</h2>${chip(T('Close'),false,'closeAudit','')}</div>${rows().slice(1).map(r=>card(`<div class="mute">${r[0]}</div><b>${esc(r[1])}</b><div>${esc(r[2])} ${esc(r[3])}</div>`,tone(r))).join('')}${btn(T('Print / Save PDF'),'printPdf')}${btn(T('Copy CSV'),'copy','alt')}${downloads?btn(T('Download CSV'),'download','','alt'):''}<textarea id="csv" rows="4" readonly aria-label="CSV">${esc(csv())}</textarea>`}
@@ -232,7 +261,7 @@ const esc=s=>String(s).replace(/[&<>"]/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;',
 const chip=(label,on,act,arg,tone='')=>`<button class="chip ${tone}" aria-pressed="${on}" data-act="${act}" data-arg="${arg}">${label}</button>`;
 const btn=(label,act,arg='',cls='',off=false)=>`<button class="btn ${cls}" data-act="${act}" data-arg="${arg}" ${off?'disabled':''}>${label}</button>`;
 const card=(h,tone='')=>`<div class="card ${tone}">${h}</div>`;
-const shifts=()=>`<div class="row" style="justify-content:flex-start">${['A','B','C'].map(s=>chip('Shift '+s,ui.shift===s,'shift',s)).join('')}</div>`;
+const shifts=()=>`<div class="row" style="justify-content:flex-start">${SHIFTS.map(s=>chip('Shift '+s,ui.shift===s,'shift',s)).join('')}</div>`;
 function ring(n,of){const C=2*Math.PI*52;return `<svg viewBox="0 0 120 120" width="130" role="img" aria-label="${n} of ${of} CCPs logged"><circle cx="60" cy="60" r="52" fill="none" stroke="var(--line)" stroke-width="13"/><circle cx="60" cy="60" r="52" fill="none" stroke="var(--green)" stroke-width="13" stroke-linecap="round" stroke-dasharray="${C*n/of} ${C}" transform="rotate(-90 60 60)" opacity="${n?1:0}"/><text x="60" y="70" text-anchor="middle" fill="var(--text)" font-size="30" font-weight="900">${n}/${of}</text></svg>`}
 
 /* ---------- Screens ---------- */
@@ -311,7 +340,7 @@ const Actions={
  printPdf(){buildPrintReport();window.print()},
  recal(id){ui.tool=id;Actions.tab('cal')},
  async copy(){try{await navigator.clipboard.writeText(csv());toast('CSV copied')}catch(e){document.getElementById('csv').select();toast('Copy the selected text')}},
- async download(){try{await downloads.save({filename:`audit-${day()}-shift-${ui.shift}.csv`,data:csv()})}catch(e){toast('Download did not finish. Use Copy CSV.')}},
+ async download(){try{await downloads.save({filename:`audit-${day()}-all-shifts.csv`,data:csv()})}catch(e){toast('Download did not finish. Use Copy CSV.')}},
  tool(a){ui.tool=a;render()},
  ok(a){ui.ok=!!a;render()},
  demoScan(){const i=S.tools.findIndex(t=>t.id===ui.tool);ui.tool=S.tools[(i+1)%S.tools.length].id;toast('Scanned '+ui.tool);render()},
