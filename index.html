@@ -110,7 +110,6 @@ function statusStrip(x){
     ${blocked?`<div class="blocker-bar row"><span>${L.b}: ${x.capas.length} CAPA • ${x.fail} fail</span>${chip(L.fix,false,'tab','verify')}</div>`:''}`;
 }
 
-
 /* ---------- Language ---------- */
 let lang='en';try{lang=localStorage.getItem('lc-lang')||'en'}catch(e){}
 const BN={'Shift dashboard':'শিফট ড্যাশবোর্ড','Log a reading':'রিডিং লিখুন','Calibration log':'ক্যালিব্রেশন লগ','Shift verify':'শিফট যাচাই','Critical control points':'গুরুত্বপূর্ণ নিয়ন্ত্রণ বিন্দু','Shift':'শিফট','Log':'লগ','Calibrate':'ক্যালিব্রেট','Verify':'যাচাই','Audit summary':'অডিট সারাংশ','Save reading':'রিডিং সেভ করুন','Save calibration':'ক্যালিব্রেশন সেভ করুন','Lock shift':'শিফট লক করুন','Close CAPA':'CAPA বন্ধ করুন','Log re-check':'পুনঃপরীক্ষা লিখুন','Scan QR with camera':'ক্যামেরায় QR স্ক্যান করুন','Simulate a scan':'স্ক্যান সিমুলেট করুন','Sync log':'সিঙ্ক লগ','Missing CCPs':'বাকি CCP','Open CAPAs':'খোলা CAPA','Failing CCPs':'ব্যর্থ CCP','Copy CSV':'CSV কপি করুন','Download CSV':'CSV ডাউনলোড','Close':'বন্ধ করুন'};
@@ -157,6 +156,9 @@ const btn=(label,act,arg='',cls='',off=false)=>`<button class="btn ${cls}" data-
 const card=(h,tone='')=>`<div class="card ${tone}">${h}</div>`;
 const shifts=()=>`<div class="row" style="justify-content:flex-start">${['A','B','C'].map(s=>chip('Shift '+s,ui.shift===s,'shift',s)).join('')}</div>`;
 function ring(n,of){const C=2*Math.PI*52;return `<svg viewBox="0 0 120 120" width="130" role="img" aria-label="${n} of ${of} CCPs logged"><circle cx="60" cy="60" r="52" fill="none" stroke="var(--line)" stroke-width="13"/><circle cx="60" cy="60" r="52" fill="none" stroke="var(--green)" stroke-width="13" stroke-linecap="round" stroke-dasharray="${C*n/of} ${C}" transform="rotate(-90 60 60)" opacity="${n?1:0}"/><text x="60" y="70" text-anchor="middle" fill="var(--text)" font-size="30" font-weight="900">${n}/${of}</text></svg>`}
+
+/* ---------- Screens ---------- */
+const Screens={
  home(){const x=stats(),n=CCPS.length;
   const list=CCPS.filter(c=>{const l=latest(c.id);if(ui.filter==='blocked')return l&&!l.pass;if(ui.filter==='pending')return !l;if(ui.filter==='active')return l&&l.pass;return true});
   const filteredBox=ui.filter==='all'?'':card(`
@@ -169,8 +171,8 @@ function ring(n,of){const C=2*Math.PI*52;return `<svg viewBox="0 0 120 120" widt
   ${card(`<div class="row">${ring(x.logged,n)}<div><div class="big">${x.missing.length}</div><div class="mute">CCPs left to log</div></div></div>`,x.missing.length?'warn':'pass')}
   <div class="grid">${card(`<div class="big">${x.pass}</div>CCPs passing<div class="mute">latest reading</div>`,x.pass?'pass':'')}${card(`<div class="big">${x.fail}</div>CCPs failing<div class="mute">latest reading</div>`,x.fail?'fail':'')}${card(`<div class="big">${x.capas.length}</div>${T('Open CAPAs')}<div class="mute">all shifts</div>`,x.capas.length?'fail':'')}${card(`<div class="big">${x.over.length}</div>Calibrations overdue or failed<div class="mute">${x.soon.length} more due in 7 days</div>`,x.over.length?'fail':x.soon.length?'warn':'')}</div>
   ${btn(T('Log a reading'),'tab','log')}
-  <h2>${T('Critical control points')}</h2>${list.map(c=>{const l=latest(c.id);return card(`<div class="row"><div>${c.name}<div class="mute">${c.min} to ${c.max} ${c.unit}</div></div>${chip(l?l.value+' '+(l.pass?'PASS':'FAIL'):'Log',false,'pick',c.id,l?(l.pass?'pass':'fail'):'warn')}</div>`)}).join('')}${historyPanel()}${syncPanel()}`},
-
+  ${ui.filter==='all'?`<h2>${T('Critical control points')}</h2>${list.map(c=>{const l=latest(c.id);return card(`<div class="row"><div>${c.name}<div class="mute">${c.min} to ${c.max} ${c.unit}</div></div>${chip(l?l.value+' '+(l.pass?'PASS':'FAIL'):'Log',false,'pick',c.id,l?(l.pass?'pass':'fail'):'warn')}</div>`)}).join('')}`:''}
+  ${historyPanel()}${syncPanel()}`},
  log(){const c=CCPS.find(x=>x.id===ui.ccp);
   return `<h1>${T('Log a reading')}</h1>${shifts()}${locked()?card('This shift is locked. Choose another shift to log.'):`
   <p class="row" style="justify-content:flex-start">${CCPS.map(x=>chip(x.name,x.id===c.id,'ccp',x.id)).join('')}</p>
