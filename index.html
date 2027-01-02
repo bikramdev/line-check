@@ -46,11 +46,36 @@ b.fail,.card.fail,.chip.fail,#evidence .card{background:var(--red-bg);border-col
 .pill.warn{background:var(--amber-bg);border-color:var(--amber);color:#92400E}
 .pill.bad{background:var(--red-bg);border-color:var(--red);color:#991B1B}
 .blocker-bar{background:var(--red-bg);border:2px solid var(--red);border-radius:16px;padding:10px 12px;margin:8px 0 12px;color:#991B1B;font-weight:800}
+#print-report{display:none}
+.rpt-table{width:100%;border-collapse:collapse;margin:8px 0 14px;font-size:14px}
+.rpt-table th,.rpt-table td{border:1px solid var(--edge);padding:7px 8px;text-align:left;vertical-align:top}
+.rpt-table th{background:#F1F5F9;font-weight:900}
+.rpt-kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:10px 0 14px}
+.rpt-kpi{border:1px solid var(--edge);border-radius:12px;padding:8px;text-align:center;background:#fff}
+.rpt-kpi b{display:block;font-size:20px}
+.rpt-photos{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:8px}
+.rpt-photo{border:1px solid var(--edge);border-radius:12px;padding:8px;background:#fff;break-inside:avoid}
+.rpt-photo img{max-height:190px;object-fit:cover;width:100%}
+@media print{
+  @page{size:A4 portrait;margin:12mm}
+  body{background:#fff;color:#000;font-size:13px}
+  main,nav,#toast,dialog{display:none !important}
+  #print-report{display:block !important;max-width:100%;margin:0;padding:0}
+  .rpt-head{display:flex;justify-content:space-between;align-items:flex-start;border-bottom:2px solid #0F172A;padding-bottom:8px;margin-bottom:12px}
+  .rpt-head h1{margin:0;font-size:22px}
+  .rpt-diagram{display:flex;gap:16px;align-items:center;border:1px solid #CBD5E1;border-radius:12px;padding:12px;margin-bottom:14px;break-inside:avoid}
+  .rpt-bars{flex:1}
+  .rpt-bar-row{margin:6px 0}
+  .rpt-bar-track{height:12px;background:#E2E8F0;border-radius:999px;overflow:hidden;margin-top:3px}
+  .rpt-bar-fill{height:100%}
+  .rpt-table tr,.rpt-kpi,.rpt-photo{break-inside:avoid}
+}
 </style>
 </head>
 <body>
 <dialog id="audit" aria-label="Audit summary"></dialog>
 <main id="app">Loading your log…</main>
+<section id="print-report" aria-hidden="true"></section>
 <div id="toast" role="status"></div>
 <nav id="nav"></nav>
 <script>
@@ -112,7 +137,7 @@ function statusStrip(x){
 
 /* ---------- Language ---------- */
 let lang='en';try{lang=localStorage.getItem('lc-lang')||'en'}catch(e){}
-const BN={'Shift dashboard':'শিফট ড্যাশবোর্ড','Log a reading':'রিডিং লিখুন','Calibration log':'ক্যালিব্রেশন লগ','Shift verify':'শিফট যাচাই','Critical control points':'গুরুত্বপূর্ণ নিয়ন্ত্রণ বিন্দু','Shift':'শিফট','Log':'লগ','Calibrate':'ক্যালিব্রেট','Verify':'যাচাই','Audit summary':'অডিট সারাংশ','Save reading':'রিডিং সেভ করুন','Save calibration':'ক্যালিব্রেশন সেভ করুন','Lock shift':'শিফট লক করুন','Close CAPA':'CAPA বন্ধ করুন','Log re-check':'পুনঃপরীক্ষা লিখুন','Scan QR with camera':'ক্যামেরায় QR স্ক্যান করুন','Simulate a scan':'স্ক্যান সিমুলেট করুন','Sync log':'সিঙ্ক লগ','Missing CCPs':'বাকি CCP','Open CAPAs':'খোলা CAPA','Failing CCPs':'ব্যর্থ CCP','Copy CSV':'CSV কপি করুন','Download CSV':'CSV ডাউনলোড','Close':'বন্ধ করুন'};
+const BN={'Shift dashboard':'শিফট ড্যাশবোর্ড','Log a reading':'রিডিং লিখুন','Calibration log':'ক্যালিব্রেশন লগ','Shift verify':'শিফট যাচাই','Critical control points':'গুরুত্বপূর্ণ নিয়ন্ত্রণ বিন্দু','Shift':'শিফট','Log':'লগ','Calibrate':'ক্যালিব্রেট','Verify':'যাচাই','Audit summary':'অডিট সারাংশ','Save reading':'রিডিং সেভ করুন','Save calibration':'ক্যালিব্রেশন সেভ করুন','Lock shift':'শিফট লক করুন','Close CAPA':'CAPA বন্ধ করুন','Log re-check':'পুনঃপরীক্ষা লিখুন','Scan QR with camera':'ক্যামেরায় QR স্ক্যান করুন','Simulate a scan':'স্ক্যান সিমুলেট করুন','Sync log':'সিঙ্ক লগ','Missing CCPs':'বাকি CCP','Open CAPAs':'খোলা CAPA','Failing CCPs':'ব্যর্থ CCP','Copy CSV':'CSV কপি করুন','Download CSV':'CSV ডাউনলোড','Print / Save PDF':'প্রিন্ট / PDF সংরক্ষণ','Close':'বন্ধ করুন'};
 const T=k=>lang==='bn'&&BN[k]||k;
 
 /* ---------- Offline queue view ---------- */
@@ -137,7 +162,7 @@ function historyPanel(){
 const syncPanel=()=>`<h2>${T('Sync log')}</h2>${card(`<div class="row"><b class="${S.queue.length||!online()?'warn':'pass'}">${S.queue.length?S.queue.length+' waiting in IndexedDB':online()?'Synced':'Offline, nothing queued'}</b>${chip(offline?'Go online':'Tap to test offline',offline,'net','',offline?'warn':'')}</div><div class="mute">${online()?'Online':'Offline: entries stay queued'}. Server sync is simulated.</div>
  ${(S.queue||[]).map(q=>`<div class="warn">⏳ ${esc(q.label||q.type)} <span class="mute">queued ${time(q.ts)}</span></div>`).join('')}${(S.sync||[]).slice(-8).reverse().map(q=>`<div class="pass">✓ ${esc(q.label||q.type)} <span class="mute">sent ${time(q.at)}</span></div>`).join('')}`)}`;
 
-/* ---------- Audit summary ---------- */
+/* ---------- Audit summary & Print PDF ---------- */
 function rows(){const x=stats(),R=[['Section','Item','Status','Detail'],['Shift',ui.shift,locked()?'Locked':'Open',day()]];
  CCPS.forEach(c=>{const l=latest(c.id);R.push(['CCP',c.name,l?(l.pass?'PASS':'FAIL'):'MISSING',l?l.value+' '+c.unit:''])});
  shiftLogs().filter(l=>!l.pass).forEach(l=>R.push(['FAIL reading',CCPS.find(c=>c.id===l.ccp).name,l.photo?'Photo saved':'No photo',l.value+' at '+time(l.ts)]));
@@ -147,7 +172,60 @@ function rows(){const x=stats(),R=[['Section','Item','Status','Detail'],['Shift'
 const csv=()=>rows().map(r=>r.map(v=>{v=String(v);if(/^[=+\-@]/.test(v))v="'"+v;return'"'+v.replace(/"/g,'""')+'"'}).join(',')).join('\r\n');
 let downloads=null;
 const tone=r=>r[0]==='FAIL reading'||/^(FAIL|FAILED|MISSING|OVERDUE)$/.test(r[2])||(r[0]==='CAPA'&&r[2]==='Open')?'fail':r[2]==='DUE SOON'||r[2]==='Open'?'warn':'pass';
-function drawAudit(){audit.innerHTML=`<div class="row"><h2>${T('Audit summary')}</h2>${chip(T('Close'),false,'closeAudit','')}</div>${rows().slice(1).map(r=>card(`<div class="mute">${r[0]}</div><b>${esc(r[1])}</b><div>${esc(r[2])} ${esc(r[3])}</div>`,tone(r))).join('')}${btn(T('Copy CSV'),'copy')}${downloads?btn(T('Download CSV'),'download','','alt'):''}<textarea id="csv" rows="4" readonly aria-label="CSV">${esc(csv())}</textarea>`}
+function buildPrintReport(){
+  const x=stats(),n=CCPS.length,lk=locked(),d=ui.viewDate||day();
+  const pct=v=>Math.round((v/Math.max(1,n))*100);
+  const dayLogs=S.logs.filter(l=>l.date===d&&l.shift===ui.shift);
+  const photos=dayLogs.filter(l=>l.photo).concat(S.capas.filter(c=>c.photo&&day(new Date(c.ts))===d));
+  const ccpRows=CCPS.map(c=>{
+    const l=latest(c.id,d);
+    const st=l?(l.pass?'PASS':'FAIL'):'MISSING';
+    return `<tr><td>${esc(c.name)}</td><td>${c.min}–${c.max} ${c.unit}</td><td>${l?esc(l.value+' '+c.unit):'—'}</td><td><b>${st}</b></td><td>${l?time(l.ts):'—'}</td></tr>`;
+  }).join('');
+  const capaRows=S.capas.length?S.capas.map(c=>`<tr><td>${esc(c.title)}</td><td>Shift ${esc(c.shift)}</td><td>${c.closed?'Closed':'Open'}</td><td>${esc(c.action||'Pending corrective action')}</td></tr>`).join(''):'<tr><td colspan="4">No CAPA records.</td></tr>';
+  const calRows=S.tools.map(t=>{
+    const st=t.failed?'FAILED':x.over.includes(t)?'OVERDUE':x.soon.includes(t)?'DUE SOON':'OK';
+    return `<tr><td>${esc(t.id)} — ${esc(t.name)}</td><td>${esc(t.last)}</td><td>${esc(due(t))}</td><td><b>${st}</b></td></tr>`;
+  }).join('');
+  const logRows=dayLogs.length?dayLogs.slice().reverse().map(l=>{
+    const c=CCPS.find(k=>k.id===l.ccp);
+    return `<tr><td>${time(l.ts)}</td><td>${esc(c?c.name:l.ccp)}</td><td>${esc(l.value+' '+(c?c.unit:''))}</td><td><b>${l.pass?'PASS':'FAIL'}</b></td></tr>`;
+  }).join(''):'<tr><td colspan="4">No readings recorded for this date and shift.</td></tr>';
+
+  document.getElementById('print-report').innerHTML=`
+    <div class="rpt-head">
+      <div>
+        <h1>Line Check — Daily QC & Audit Report</h1>
+        <div class="mute">Date: <b>${esc(d)}</b> • Shift: <b>${esc(ui.shift)}</b> • Status: <b>${lk?'Locked by '+esc(lk):'Open'}</b></div>
+      </div>
+      <div class="mute" style="text-align:right">Generated:<br>${new Date().toLocaleString()}</div>
+    </div>
+    <div class="rpt-kpis">
+      <div class="rpt-kpi"><span class="mute">Logged</span><b>${x.logged}/${n}</b></div>
+      <div class="rpt-kpi"><span class="mute">Passing</span><b class="pass">${x.pass}</b></div>
+      <div class="rpt-kpi"><span class="mute">Failing</span><b class="fail">${x.fail}</b></div>
+      <div class="rpt-kpi"><span class="mute">Open CAPAs</span><b class="fail">${x.capas.length}</b></div>
+    </div>
+    <div class="rpt-diagram">
+      ${ring(x.logged,n)}
+      <div class="rpt-bars">
+        <div class="rpt-bar-row"><b>Pass (${x.pass}/${n})</b><div class="rpt-bar-track"><div class="rpt-bar-fill" style="width:${pct(x.pass)}%;background:var(--green)"></div></div></div>
+        <div class="rpt-bar-row"><b>Missing (${x.missing.length}/${n})</b><div class="rpt-bar-track"><div class="rpt-bar-fill" style="width:${pct(x.missing.length)}%;background:var(--amber)"></div></div></div>
+        <div class="rpt-bar-row"><b>Fail (${x.fail}/${n})</b><div class="rpt-bar-track"><div class="rpt-bar-fill" style="width:${pct(x.fail)}%;background:var(--red)"></div></div></div>
+      </div>
+    </div>
+    <h2>Critical Control Points (Latest)</h2>
+    <table class="rpt-table"><thead><tr><th>CCP</th><th>Limits</th><th>Reading</th><th>Status</th><th>Time</th></tr></thead><tbody>${ccpRows}</tbody></table>
+    <h2>Shift Reading Log (${d})</h2>
+    <table class="rpt-table"><thead><tr><th>Time</th><th>CCP</th><th>Value</th><th>Result</th></tr></thead><tbody>${logRows}</tbody></table>
+    <h2>CAPA Tickets</h2>
+    <table class="rpt-table"><thead><tr><th>Issue</th><th>Shift</th><th>Status</th><th>Corrective Action</th></tr></thead><tbody>${capaRows}</tbody></table>
+    <h2>Instrument Calibration</h2>
+    <table class="rpt-table"><thead><tr><th>Instrument</th><th>Last Cal</th><th>Next Due</th><th>Status</th></tr></thead><tbody>${calRows}</tbody></table>
+    ${photos.length?`<h2>Evidence Photos</h2><div class="rpt-photos">${photos.map(p=>`<div class="rpt-photo"><img src="${p.photo}" alt="Evidence"><div class="mute" style="margin-top:4px">${esc(p.title||p.ccp||'Evidence')}</div></div>`).join('')}</div>`:''}
+  `;
+}
+function drawAudit(){audit.innerHTML=`<div class="row"><h2>${T('Audit summary')}</h2>${chip(T('Close'),false,'closeAudit','')}</div>${rows().slice(1).map(r=>card(`<div class="mute">${r[0]}</div><b>${esc(r[1])}</b><div>${esc(r[2])} ${esc(r[3])}</div>`,tone(r))).join('')}${btn(T('Print / Save PDF'),'printPdf')}${btn(T('Copy CSV'),'copy','alt')}${downloads?btn(T('Download CSV'),'download','','alt'):''}<textarea id="csv" rows="4" readonly aria-label="CSV">${esc(csv())}</textarea>`}
 
 /* ---------- Components ---------- */
 const esc=s=>String(s).replace(/[&<>"]/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[m]));
@@ -230,6 +308,7 @@ const Actions={
  lang(){lang=lang==='en'?'bn':'en';try{localStorage.setItem('lc-lang',lang)}catch(e){}render()},
  audit(){drawAudit();audit.showModal()},
  closeAudit(){audit.close()},
+ printPdf(){buildPrintReport();window.print()},
  recal(id){ui.tool=id;Actions.tab('cal')},
  async copy(){try{await navigator.clipboard.writeText(csv());toast('CSV copied')}catch(e){document.getElementById('csv').select();toast('Copy the selected text')}},
  async download(){try{await downloads.save({filename:`audit-${day()}-shift-${ui.shift}.csv`,data:csv()})}catch(e){toast('Download did not finish. Use Copy CSV.')}},
