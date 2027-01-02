@@ -94,9 +94,9 @@ function stats(){const last=CCPS.map(c=>latest(c.id)).filter(Boolean),over=S.too
  return{logged:last.length,pass:last.filter(l=>l.pass).length,fail:last.filter(l=>!l.pass).length,missing:CCPS.filter(c=>!latest(c.id)),capas:openCapas(),over,soon:S.tools.filter(t=>!over.includes(t)&&due(t)<=plus(day(),7))}}
 
 function statusStrip(x){
-  const active=x.pass+S.tools.filter(t=>!x.over.includes(t)&&!x.soon.includes(t)).length;
-  const pending=x.missing.length+x.soon.length;
-  const blocked=x.fail+x.capas.length+x.over.length;
+  const active=x.pass;
+  const pending=x.missing.length;
+  const blocked=x.fail+x.capas.length;
   const L=lang==='bn'
     ?{a:'চালু',p:'চলমান',b:'বন্ধ/আটকে',q:'কিউ',fix:'ঠিক করুন'}
     :{a:'Active',p:'Pending',b:'Blocked',q:'Queued',fix:'Fix'};
@@ -107,8 +107,9 @@ function statusStrip(x){
       <button class="pill bad ${ui.filter==='blocked'?'on':''}" data-act="filter" data-arg="blocked">🔴 ${L.b} ${blocked}</button>
       ${S.queue.length?`<span class="pill">⏳ ${L.q} ${S.queue.length}</span>`:''}
     </div>
-    ${blocked?`<div class="blocker-bar row"><span>${L.b}: ${x.capas.length} CAPA • ${x.over.length} cal • ${x.fail} fail</span>${chip(L.fix,false,'tab','verify')}</div>`:''}`;
+    ${blocked?`<div class="blocker-bar row"><span>${L.b}: ${x.capas.length} CAPA • ${x.fail} fail</span>${chip(L.fix,false,'tab','verify')}</div>`:''}`;
 }
+
 
 /* ---------- Language ---------- */
 let lang='en';try{lang=localStorage.getItem('lc-lang')||'en'}catch(e){}
